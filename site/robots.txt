@@ -1,0 +1,72 @@
+# ===========================================================
+# robots.txt — UpSites Digital
+# ===========================================================
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+# Evita indexação de páginas irrelevantes
+Disallow: /wp-login.php
+Disallow: /xmlrpc.php
+
+# Sitemap principal
+Sitemap: https://upsites.digital/sitemap_index.xml
+
+# ----------------------------------------------------------
+# Google (inclui SEO + GEO)
+# ----------------------------------------------------------
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# ----------------------------------------------------------
+# Bing
+# ----------------------------------------------------------
+User-agent: Bingbot
+Allow: /
+
+# ----------------------------------------------------------
+# AI Crawlers (GEO / AEO)
+# ----------------------------------------------------------
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+
+# ----------------------------------------------------------
+# SEO Crawlers (controle de carga)
+# ----------------------------------------------------------
+User-agent: AhrefsBot
+Crawl-delay: 10
+Allow: /
+
+User-agent: SemrushBot
+Crawl-delay: 10
+Allow: /

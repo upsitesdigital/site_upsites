@@ -50,3 +50,12 @@ RewriteRule . /projetos/site_upsites/site/index.php [L]
   AddOutputFilterByType DEFLATE image/svg+xml
 </IfModule>
 # END Compression (upsites)
+
+# BEGIN AI discovery (upsites)
+# Header Link só na home, apontando para o llms.txt e o sitemap.
+# Usa THE_REQUEST (linha original da requisição) porque o WP Rocket reescreve
+# internamente a home para o HTML em cache, o que mudaria o REQUEST_URI.
+<IfModule mod_headers.c>
+  Header set Link "</llms.txt>; rel=service-doc, </sitemap_index.xml>; rel=describedby" "expr=%{THE_REQUEST} =~ m#^[A-Z]+ /(\?[^ ]*)? HTTP/#"
+</IfModule>
+# END AI discovery (upsites)
