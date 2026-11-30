@@ -132,6 +132,9 @@ get_header();
           if(get_field('titulo_porthome')) {
             echo '<h2 class="title">' . get_field('titulo_porthome') . '</h2>';
           }
+          if(get_field('texto_porthome')) {
+            echo '<p class="description">' . wp_kses_post(get_field('texto_porthome')) . '</p>';
+          }
           if(get_field('texto_apoio_porthome')) {
             echo '<p>' . get_field('texto_apoio_porthome') . '</p>';
           }

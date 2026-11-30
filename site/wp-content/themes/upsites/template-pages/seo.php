@@ -370,6 +370,11 @@ get_header();
     $args = array(
       'type' => ($faq_categoria && !is_wp_error($faq_categoria)) ? $faq_categoria->slug : 'seo',
     );
+    // subtítulo e título próprios da página; vazio usa os textos da Home
+    if (get_field('subtitulo_faq_textosseo')) {
+      $args['title'] = get_field('subtitulo_faq_textosseo');
+    }
+    $args['heading'] = get_field('titulo_faq_textosseo');
     get_template_part( 'template-parts/inc','faqs', $args ); ?>
     <!-- end:faq -->
 

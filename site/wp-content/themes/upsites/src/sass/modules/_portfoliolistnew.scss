@@ -63,6 +63,18 @@
     letter-spacing: 0.9px;
     padding: 0 0 60px 0;
   }
+  // descrição da seção (campo "Texto" do portfólio na Home), acima do texto de apoio
+  p.description {
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 175%;
+    color: rgba(255, 255, 255, 0.8);
+    text-transform: none;
+    letter-spacing: normal;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 0 24px 0;
+  }
   .box-slider {
     border-bottom: 1px solid rgba(141, 215, 255, 0.2);
     padding: 0 0 63px 0;
@@ -268,6 +280,11 @@
       font-size: get-vw-lg(14px);
       letter-spacing: get-vw-lg(0.9px);
       padding: 0 0 get-vw-lg(60px) 0;
+    }
+    p.description {
+      font-size: get-vw-lg(16px);
+      max-width: get-vw-lg(720px);
+      padding: 0 0 get-vw-lg(24px) 0;
     }
     .box-slider {
       padding: 0 0 get-vw-lg(63px) 0;

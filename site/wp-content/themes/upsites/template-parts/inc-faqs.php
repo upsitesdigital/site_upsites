@@ -16,6 +16,7 @@ $idhome = $idObj->ID;
 
 $term = $args['type'];
 $title = array_key_exists('title', $args) ? $args['title'] : get_field('subtitulo_faqs', $idhome);
+$heading = !empty($args['heading']) ? $args['heading'] : get_field('titulo_faqs', $idhome);
 ?>
 <?php if(get_field('desativar_seccao_faqs') !== 'inativo') { ?>
 <section class="faq">
@@ -24,8 +25,8 @@ $title = array_key_exists('title', $args) ? $args['title'] : get_field('subtitul
 			if($title != '') {
 				echo '<h3 class="subtitle">' . $title . '</h3>';
 			}
-			if(get_field('titulo_faqs', $idhome)) {
-				echo '<h2>' . get_field('titulo_faqs', $idhome) . '</h2>';
+			if($heading) {
+				echo '<h2>' . $heading . '</h2>';
 			}
 		?>
 		<div class="grid">
