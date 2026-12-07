@@ -10,6 +10,22 @@ ob_start(function ($html) {
   return str_replace('/assets/img/icons.svg#', '/assets/img/home-v2/icons.svg#', $html);
 });
 
+// Imagem de um campo ACF (ID do anexo), editável no painel da página. Campo vazio =
+// ilustração padrão do tema em assets/img/home-v2/. São decorativas: alt vazio.
+$home_img = function ($field, $fallback, $w, $h, $attrs = '') {
+  $id  = get_field($field);
+  $src = $id ? wp_get_attachment_image_url($id, 'full') : '';
+  if ($src) {
+    $meta = wp_get_attachment_metadata($id);
+    $w = !empty($meta['width']) ? (int) $meta['width'] : 0;
+    $h = !empty($meta['height']) ? (int) $meta['height'] : 0;
+  } else {
+    $src = get_template_directory_uri() . '/assets/img/home-v2/' . $fallback;
+  }
+  $size = ($w && $h) ? ' width="' . $w . '" height="' . $h . '"' : '';
+  return '<img src="' . esc_url($src) . '" alt="" aria-hidden="true"' . $size . ($attrs ? ' ' . $attrs : '') . '>';
+};
+
 get_header();
 ?>
 
@@ -18,9 +34,9 @@ get_header();
     <!-- slideFull -->
     <?php if(get_field('desativar_seccao_tophome') !== 'inativo') { ?>
       <section class="slideFull text-center relative" data-scroll-reveal="enter bottom move 0px over 0.6s after 0s">
-        <!-- ilustrações do novo layout (substituem o fundo e o astronauta dos campos imagem_tophome/imagem_tophome2) -->
-        <img class="hero-decor hero-decor--left" src="<?= get_template_directory_uri() ?>/assets/img/home-v2/hero-left.svg" alt="" aria-hidden="true" width="241" height="397">
-        <img class="hero-decor hero-decor--right" src="<?= get_template_directory_uri() ?>/assets/img/home-v2/hero-right.svg" alt="" aria-hidden="true" width="310" height="410">
+        <!-- ilustrações laterais: campos imagem_hero_esquerda / imagem_hero_direita -->
+        <?= $home_img('imagem_hero_esquerda', 'hero-left.svg', 241, 397, 'class="hero-decor hero-decor--left"') ?>
+        <?= $home_img('imagem_hero_direita', 'hero-right.svg', 310, 410, 'class="hero-decor hero-decor--right"') ?>
         <div class="container relative">
           <div class="grid">
             <div class="text">
@@ -330,7 +346,7 @@ get_header();
         <div class="grid">
           <div class="image">
             <div class="box">
-              <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/functions.svg" alt="" aria-hidden="true" width="442" height="477" loading="lazy"></div>
+              <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><?= $home_img('imagem_func', 'functions.svg', 442, 477, 'loading="lazy"') ?></div>
               <?php
                 if(get_field('texto_func')) {
                   echo '<h3 data-scroll-reveal="enter bottom move 50px over 0.6s after 0s">' . get_field('texto_func') . '</h3>';
@@ -440,7 +456,7 @@ get_header();
             ?>
           </div>
           <div class="image">
-            <div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="image"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/full-control.svg" alt="" aria-hidden="true" width="533" height="458" loading="lazy"></div>
+            <div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="image"><?= $home_img('imagem_fullcontrol', 'full-control.svg', 533, 458, 'loading="lazy"') ?></div>
             <?php
               if(get_field('subtexto_fullcontrol')) {
                 echo '<div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="box"><div class="icons"><svg class="icon"><use xlink:href="' . get_template_directory_uri() . '/assets/img/icons.svg#star"></use></svg></div><p>' . get_field('subtexto_fullcontrol') . '</p></div>';
@@ -601,7 +617,7 @@ get_header();
             ?>
           </div>
           <div class="image">
-            <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/professional-websites.svg" alt="" aria-hidden="true" width="511" height="449" loading="lazy"></div>
+            <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><?= $home_img('imagem_sitespro', 'professional-websites.svg', 511, 449, 'loading="lazy"') ?></div>
             <?php
               if(get_field('texto_agilidade_modernidade_e_utilidade_sitespro')) {
                 echo '<div class="box" data-scroll-reveal="enter bottom move 50px over 0.6s after 0.2s">
