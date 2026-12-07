@@ -2,6 +2,14 @@
 /*
 Template Name: Home old
 */
+
+// O sprite assets/img/icons.svg tem as cores da paleta antiga gravadas nos símbolos
+// (CSS não alcança o conteúdo de <use>). Nesta página, header/partials/footer passam
+// a usar a cópia recolorida em assets/img/home-v2/icons.svg.
+ob_start(function ($html) {
+  return str_replace('/assets/img/icons.svg#', '/assets/img/home-v2/icons.svg#', $html);
+});
+
 get_header();
 ?>
 
@@ -9,25 +17,11 @@ get_header();
   <main id="main" class="ptop-50">
     <!-- slideFull -->
     <?php if(get_field('desativar_seccao_tophome') !== 'inativo') { ?>
-      <?php 
-        $bg = '';
-        if(get_field('imagem_tophome')) {
-          $bg = 'background-image: url(' . wp_get_attachment_image_url(get_field('imagem_tophome'), 'full') . ');';
-        }
-        /*$bgmobile = '';
-        if(get_field('imagem_tophome3')) {
-          $bgmobile = 'background: url(' . wp_get_attachment_image_url(get_field('imagem_tophome3'), 'full') . ') center bottom no-repeat, url(' . wp_get_attachment_image_url(get_field('imagem_tophome4'), 'full') . ') bottom center no-repeat;';
-        }*/
-        $astronauta = '';
-        if(get_field('imagem_tophome2')) {
-          $astronauta = '<div class="bg2 parallax" data-scroll-reveal="enter bottom move 50px over 0.6s after 0.7s" style="background-image: url(' . wp_get_attachment_image_url(get_field('imagem_tophome2'), 'full') . ');"></div>';
-        }
-      ?>
       <section class="slideFull text-center relative" data-scroll-reveal="enter bottom move 0px over 0.6s after 0s">
-        <div class="bgdesk" style="<?= $bg ?>"></div>
-        <!-- div class="bgmobile" style="<?= $bgmobile ?>"></div -->
+        <!-- ilustrações do novo layout (substituem o fundo e o astronauta dos campos imagem_tophome/imagem_tophome2) -->
+        <img class="hero-decor hero-decor--left" src="<?= get_template_directory_uri() ?>/assets/img/home-v2/hero-left.svg" alt="" aria-hidden="true" width="241" height="397">
+        <img class="hero-decor hero-decor--right" src="<?= get_template_directory_uri() ?>/assets/img/home-v2/hero-right.svg" alt="" aria-hidden="true" width="310" height="410">
         <div class="container relative">
-          <?= $astronauta ?>
           <div class="grid">
             <div class="text">
               <?php 
@@ -336,10 +330,8 @@ get_header();
         <div class="grid">
           <div class="image">
             <div class="box">
-              <?php 
-                if(get_field('imagem_func')) {
-                  echo '<div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s">' . wp_get_attachment_image(get_field('imagem_func'), 'full') . '</div>';
-                }
+              <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/functions.svg" alt="" aria-hidden="true" width="442" height="477" loading="lazy"></div>
+              <?php
                 if(get_field('texto_func')) {
                   echo '<h3 data-scroll-reveal="enter bottom move 50px over 0.6s after 0s">' . get_field('texto_func') . '</h3>';
                 }
@@ -448,10 +440,8 @@ get_header();
             ?>
           </div>
           <div class="image">
-            <?php 
-              if(get_field('imagem_fullcontrol')) {
-                echo '<div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="image">' . wp_get_attachment_image(get_field('imagem_fullcontrol'), 'full') . '</div>';
-              }
+            <div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="image"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/full-control.svg" alt="" aria-hidden="true" width="533" height="458" loading="lazy"></div>
+            <?php
               if(get_field('subtexto_fullcontrol')) {
                 echo '<div data-scroll-reveal="enter bottom move 50px over 0.6s after 0s" class="box"><div class="icons"><svg class="icon"><use xlink:href="' . get_template_directory_uri() . '/assets/img/icons.svg#star"></use></svg></div><p>' . get_field('subtexto_fullcontrol') . '</p></div>';
               }
@@ -474,9 +464,7 @@ get_header();
     <!-- dontJustWebsite -->
     <?php if(get_field('desativar_seccao_dontjustwebsite') !== 'inativo') { ?>
     <section class="dontJustWebsite">
-      <div class="before" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/imageDontJustWebsite.svg" alt=""></div>
       <div class="container relative" style="overflow: hidden;">
-        <div class="moon" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/moon.svg" alt="" width="96" height="76"></div>
         <div class="grid">
           <div class="left">
             <?php 
@@ -512,9 +500,6 @@ get_header();
             ?>
           </div>
         </div>
-      </div>
-      <div class="container relative">
-        <div class="after" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/imageDontJustWebsiteafter.svg" alt="" width="563" height="306"></div>
       </div>
     </section>
     <?php } ?>
@@ -616,10 +601,8 @@ get_header();
             ?>
           </div>
           <div class="image">
-            <?php 
-              if(get_field('imagem_sitespro')) {
-                echo '<div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s">' . wp_get_attachment_image(get_field('imagem_sitespro'), 'full') . '</div>';
-              }
+            <div class="image" data-scroll-reveal="enter bottom move 50px over 0.6s after 0s"><img src="<?= get_template_directory_uri() ?>/assets/img/home-v2/professional-websites.svg" alt="" aria-hidden="true" width="511" height="449" loading="lazy"></div>
+            <?php
               if(get_field('texto_agilidade_modernidade_e_utilidade_sitespro')) {
                 echo '<div class="box" data-scroll-reveal="enter bottom move 50px over 0.6s after 0.2s">
                   <div class="icons">
@@ -736,16 +719,11 @@ get_header();
     <?php get_template_part( 'template-parts/inc','articles' ); ?>
     <!-- end:featuredArticles -->
     
-    <div class="hidden">
-      <?php 
-        $var = do_shortcode('[rank_math_rich_snippet id="s-91a29f0b-37f9-438a-9f3b-9673ee53639b"]');
-        echo str_replace( "<img", '<img alt="criacao-de-sites" ', $var );
-      ?>
-    </div>
+    
   </main>
   <!-- end:main -->
 
-<?php get_footer(); ?>
+<?php get_footer(); ob_end_flush(); ?>
 
 
 

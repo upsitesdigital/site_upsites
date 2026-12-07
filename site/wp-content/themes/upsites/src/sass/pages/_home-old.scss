@@ -1,0 +1,109 @@
+/*======================================
+  Home (template home-old) — nova paleta e imagens
+  Figma "Up-sites" > Home (node 5338:7664)
+
+  As trocas de cor 1:1 ficam em _home-old-palette.scss (gerado).
+  Aqui ficam os ajustes que não são simples troca de hex: imagens
+  novas, fundos de seção que mudaram de escuro para claro, etc.
+  Tudo escopado em body.page-template-home-old para não afetar
+  home.php / home-new.php, que usam o mesmo home.css.
+======================================*/
+
+$hv2-red: #d41e4a;
+$hv2-navy: #0c1138;
+$hv2-pink: #fde3ea;
+$hv2-surface: #fefdfb;
+$hv2-subtle: #f6f6f6;
+$hv2-text-body: rgba(12, 17, 56, 0.8);
+
+body.page-template-home-old {
+  background-color: $hv2-surface;
+
+  // ---- hero: ilustrações laterais no lugar do astronauta/fundo antigo
+  .slideFull {
+    overflow: hidden;
+    .hero-decor {
+      position: absolute;
+      top: 24px;
+      z-index: 0;
+      pointer-events: none;
+      height: auto;
+      &--left {
+        left: 0;
+        width: 241px;
+      }
+      &--right {
+        right: 0;
+        width: 310px;
+      }
+    }
+    .container {
+      z-index: 1;
+    }
+    // abaixo disso as ilustrações encostam no título
+    @media (max-width: 1199px) {
+      .hero-decor {
+        display: none;
+      }
+    }
+  }
+
+  // ---- portfólio (fundo escuro): estrelas vermelhas e pontos brancos
+  .portfoliolistnew {
+    background-image: url(../img/home-v2/slideup.svg);
+  }
+
+  // ---- processo: nuvens/estrelas recoloridas, sem o astronauta no foguete
+  .how-the-process-works {
+    background-image: url(../img/home-v2/bg-section-process-works.png);
+    .box-cards {
+      &:after {
+        display: none;
+      }
+      .item {
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+    }
+  }
+
+  // ---- funcionalidades / sites gerenciáveis / crescimento: ilustrações novas
+  .functions .grid .image .image img,
+  .fullControl .grid .image .image img,
+  .professionalWebsites .grid .image .image img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  // ---- preços: o design não tem o astronauta na coluna do meio
+  .hireProfessionWebsite .grid .image {
+    display: none;
+  }
+
+  // ---- mapa: fundo recolorido
+  .map-section {
+    background-image: url(../img/home-v2/bg-section-map.png);
+  }
+
+  // ---- "Também criamos sites para": seção clara com cards claros
+  .can-we-do {
+    background: $hv2-subtle;
+    .title {
+      color: $hv2-navy;
+    }
+    .grid-can-we-do .item {
+      background-color: $hv2-surface;
+      border: 1px solid rgba(12, 17, 56, 0.08);
+      .icons {
+        background-color: $hv2-pink;
+      }
+      &:last-child {
+        background: $hv2-red;
+      }
+    }
+  }
+
+  // ---- FAQ: fundo cinza-claro do design
+  .faq {
+    background-color: $hv2-subtle;
+  }
+}
