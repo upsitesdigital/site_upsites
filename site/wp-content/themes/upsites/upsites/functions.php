@@ -244,10 +244,6 @@ add_action('wp_enqueue_scripts', function () {
     wp_enqueue_script('theme', "{$assets_src}/js/bundle.min.js", ['jquery'], $version, array('strategy' => 'defer'));
   }
 
-  wp_enqueue_script('clipboard', "https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.6/clipboard.min.js", ['jquery'], $version, array('strategy' => 'defer'));
-  if(is_singular( 'signatures' )) {
-  }
-
   wp_localize_script('theme', 'usAjax', array(
     'ajaxurl' => admin_url('admin-ajax.php'),
     'nonce'   => wp_create_nonce('nonce')
@@ -890,86 +886,6 @@ add_filter('script_loader_tag', function ($tag, $handle, $src) {
   }
   return $tag;
 }, 10, 3);
-
-function uploadImg($imgFeatured) {
-  if (empty($imgFeatured['tmp_name']) || !isset($imgFeatured['error']) || $imgFeatured['error'] !== UPLOAD_ERR_OK) {
-    return false;
-  }
-
-  require_once(ABSPATH . 'wp-admin/includes/file.php');
-  require_once(ABSPATH . 'wp-admin/includes/image.php');
-
-  // Whitelist de imagens - wp_handle_upload rejeita qualquer outra extensão/mime.
-  $allowed_mimes = array(
-    'jpg|jpeg' => 'image/jpeg',
-    'png'      => 'image/png',
-    'webp'     => 'image/webp',
-    'gif'      => 'image/gif',
-  );
-
-  $filetype = wp_check_filetype_and_ext($imgFeatured['tmp_name'], $imgFeatured['name'], $allowed_mimes);
-  if (empty($filetype['ext']) || empty($filetype['type'])) {
-    return false;
-  }
-
-  $upload = wp_handle_upload($imgFeatured, array(
-    'test_form' => false,
-    'mimes'     => $allowed_mimes,
-  ));
-
-  if (!$upload || isset($upload['error'])) {
-    return false;
-  }
-
-  $attachment = array(
-    'post_mime_type' => $upload['type'],
-    'post_title' => sanitize_file_name(basename($upload['file'])),
-    'post_content' => '',
-    'post_status' => 'inherit'
-  );
-  $attach_id = wp_insert_attachment( $attachment, $upload['file'], '' );
-  $attach_data = wp_generate_attachment_metadata( $attach_id, $upload['file'] );
-  wp_update_attachment_metadata( $attach_id, $attach_data );
-
-  return $attach_id;
-}
-function create_signature() {
-  check_ajax_referer('nonce', 'nonce');
-
-  $name   = sanitize_text_field($_POST['name'] ?? '');
-  $office = sanitize_text_field($_POST['office'] ?? '');
-  $mail   = sanitize_email($_POST['mail'] ?? '');
-  $phone  = preg_replace('/[^0-9()\-\s+]/', '', $_POST['phone'] ?? '');
-
-  if (empty($name) || empty($mail)) {
-    wp_send_json_error(array('message' => 'Dados inválidos.'));
-  }
-
-  $post = array(
-    'post_title'    => $name,
-    'post_status'   => 'publish',
-    'post_type'   => 'signatures'
-  );
-  $post_id = wp_insert_post( $post );
-  if (is_wp_error($post_id) || !$post_id) {
-    wp_send_json_error(array('message' => 'Não foi possível criar a assinatura.'));
-  }
-
-  add_post_meta($post_id, 'office_signature', $office, true);
-  add_post_meta($post_id, 'email_signature', $mail, true);
-  add_post_meta($post_id, 'phone_signature', $phone, true);
-
-  if (!empty($_FILES['file'])) {
-    $attach_id = uploadImg($_FILES['file']);
-    if ($attach_id) {
-      set_post_thumbnail( $post_id, $attach_id );
-    }
-  }
-
-  wp_send_json_success(array('url' => get_the_permalink( $post_id ) ));
-}
-add_action('wp_ajax_create_signature', 'create_signature');
-add_action('wp_ajax_nopriv_create_signature', 'create_signature');
 
 add_filter( 'acf/fields/wysiwyg/toolbars' , 'my_toolbars'  );
 function my_toolbars( $toolbars )

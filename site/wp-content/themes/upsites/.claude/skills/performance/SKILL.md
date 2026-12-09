@@ -71,9 +71,7 @@ href="fonts.googleapis.com/css2?...">` bloqueante. Conferido via grep em `src/sa
 Corrigido em duas etapas. Primeiro (2026-07): URL do Google Fonts trocada para
 `Inter:wght@100..900&family=Montserrat:wght@400&display=swap` em `header.php` e
 `header-land.php` — caiu de 7808 para 2289 bytes (-71%). Depois (mesmo dia, a pedido do Bruno):
-**self-hosted de vez**, eliminando o Google Fonts inteiramente. `header-signature.php` tem o
-mesmo problema mas está **órfão** (`grep -rn "get_header('signature'"` não acha nenhuma chamada)
-— não foi tocado.
+**self-hosted de vez**, eliminando o Google Fonts inteiramente.
 
 ## Google Fonts self-hosted (Inter + Montserrat, subset latin)
 
@@ -93,13 +91,10 @@ rel="preconnect">` (pra fonts.googleapis.com/fonts.gstatic.com) e o `<link rel="
 href="fonts.googleapis.com/css2?...">` — não são mais necessários, zero origens externas de
 fonte no carregamento da página principal.
 
-**Não mexido, escopo diferente**: (1) `upsites/functions.php` (~linha 197-214) tem um loader de
+**Não mexido, escopo diferente**: `upsites/functions.php` (~linha 197-214) tem um loader de
 fonte **dinâmico por ACF** (`fontslist_casesletter`, usado em `single-cases.php`) que deixa o
 editor de conteúdo escolher qualquer Google Font por case — não dá pra self-hostear isso porque a
-fonte varia por post, é conteúdo editorial, não uma fonte fixa da marca. (2)
-`single-signatures.php` (gerador de assinatura de e-mail, página isolada/baixo tráfego) também
-carrega Inter via Google Fonts direto — deixado de lado por ser um contexto separado e de baixa
-prioridade, não a página principal do site.
+fonte varia por post, é conteúdo editorial, não uma fonte fixa da marca.
 
 Se `$font-alt`/Montserrat passar a ser usado em mais lugares no futuro, ajuste o `wght@` da URL
 de acordo — não volte para o range completo sem necessidade real.

@@ -300,44 +300,6 @@ add_action('customize_register', 'US_customizer_register');
 
 function US_register_cpts()
 {
-  /*
-   * Post Type: Signatures.
-   
-
-   $labels = [
-    "name" => __("Signatures", "upsites"),
-    "singular_name" => __("Signature", "upsites"),
-  ];
-
-  $args = [
-    "label" => __("Signatures", "upsites"),
-    "labels" => $labels,
-    "description" => "",
-    "public" => true,
-    "publicly_queryable" => true,
-    "show_ui" => true,
-    "show_in_rest" => true,
-    "rest_base" => "",
-    "rest_controller_class" => "WP_REST_Posts_Controller",
-    "rest_namespace" => "wp/v2",
-    "has_archive" => false,
-    "show_in_menu" => true,
-    "show_in_nav_menus" => false,
-    "delete_with_user" => false,
-    "exclude_from_search" => false,
-    "capability_type" => "post",
-    "map_meta_cap" => true,
-    "hierarchical" => false,
-    "can_export" => false,
-    "rewrite" => ["slug" => "signatures", "with_front" => true],
-    "query_var" => true,
-    "supports" => ["title", "thumbnail"],
-    "show_in_graphql" => false,
-  ];
-
-  register_post_type("signatures", $args);
-  */
-
   /**
    * Post Type: FAQS.
    */
@@ -12625,90 +12587,6 @@ if (function_exists('acf_add_local_field_group')) :
     'description' => '',
     'show_in_rest' => 1,
   ));
-
-  /*acf_add_local_field_group(array(
-    'key' => 'group_6666c4e0ab3cf',
-    'title' => 'Assinaturas',
-    'fields' => array(
-      array(
-        'key' => 'field_6666c4fafa226',
-        'label' => 'Cargo',
-        'name' => 'office_signature',
-        'type' => 'text',
-        'instructions' => '',
-        'required' => 0,
-        'conditional_logic' => 0,
-        'wrapper' => array(
-          'width' => '',
-          'class' => '',
-          'id' => '',
-        ),
-        'default_value' => '',
-        'placeholder' => '',
-        'prepend' => '',
-        'append' => '',
-        'maxlength' => '',
-      ),
-      array(
-        'key' => 'field_6666c517fa227',
-        'label' => 'E-mail',
-        'name' => 'email_signature',
-        'type' => 'text',
-        'instructions' => '',
-        'required' => 0,
-        'conditional_logic' => 0,
-        'wrapper' => array(
-          'width' => '',
-          'class' => '',
-          'id' => '',
-        ),
-        'default_value' => '',
-        'placeholder' => '',
-        'prepend' => '',
-        'append' => '',
-        'maxlength' => '',
-      ),
-      array(
-        'key' => 'field_6666c52afa228',
-        'label' => 'Telefone',
-        'name' => 'phone_signature',
-        'type' => 'text',
-        'instructions' => '',
-        'required' => 0,
-        'conditional_logic' => 0,
-        'wrapper' => array(
-          'width' => '',
-          'class' => '',
-          'id' => '',
-        ),
-        'default_value' => '',
-        'placeholder' => '',
-        'prepend' => '',
-        'append' => '',
-        'maxlength' => '',
-      ),
-    ),
-    'location' => array(
-      array(
-        array(
-          'param' => 'post_type',
-          'operator' => '==',
-          'value' => 'signatures',
-        ),
-      ),
-    ),
-    'menu_order' => 0,
-    'position' => 'normal',
-    'style' => 'default',
-    'label_placement' => 'top',
-    'instruction_placement' => 'label',
-    'hide_on_screen' => array(
-      0 => 'the_content',
-    ),
-    'active' => true,
-    'description' => '',
-    'show_in_rest' => 1,
-  ));*/
 
   acf_add_local_field_group(array(
     'key' => 'group_665c4444d9756',

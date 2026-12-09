@@ -17,7 +17,7 @@ description: Convenções de desenvolvimento, revisão e teste do tema WordPress
   `upsites/customizer-register/customizer-register.php` (**é aqui que os custom post types são
   registrados**), `upsites/comments/comments.php`, `upsites/pagination/pagination.php`.
 - Custom post types (registrados em `customizer-register/customizer-register.php`):
-  `signatures`, `faqs`, `portifolios`, `templates`, `clients`, `assessments`, `videos`,
+  `faqs`, `portifolios`, `templates`, `clients`, `assessments`, `videos`,
   `landings`, `services`, `cases`, `glossary`.
 - `header.php`/`footer.php` na raiz do tema carregam docblocks `@package HelloElementor` —
   resquício do starter theme "Hello Elementor" a partir do qual este tema foi criado. O
