@@ -252,6 +252,67 @@ add_action('wp_enqueue_scripts', function () {
   wp_localize_script('theme', 'pathURL', array( 'templateurl' => get_bloginfo("template_url") ));
 }, 999, 1);
 
+
+/**
+ * Formulários do CF7 enviados ao middleware de formulários (Railway), e não ao
+ * WordPress: com o WAF em modo somente leitura, o POST do CF7 é bloqueado.
+ * Repositório: upProjetos/middleware-forms-UP. Script: assets/js/forms-middleware.js.
+ *
+ * Desligar (volta tudo para o CF7):   define('UPSITES_FORMS_MIDDLEWARE', false);
+ * Outro endereço (ex.: teste local): define('UPSITES_FORMS_ENDPOINT', 'http://...');
+ */
+function US_forms_middleware_config() {
+  // ID do formulário no CF7 => [id no middleware, página de "solicitação enviada"].
+  // As páginas são as mesmas das ações do plugin wpcf7-redirect (0 = sem redirecionar).
+  $forms = array(
+    17996 => array('chatbot', 18740),
+    31088 => array('geo', 18737),
+    23616 => array('hero', 20195),
+    17302 => array('seo', 18737),
+    5     => array('solicite-orcamento', 17309),
+    25905 => array('cookies', 0),
+    18813 => array('landing-advogados', 18807),
+    20193 => array('landing', 20195),
+    17683 => array('landing-medicos', 18804),
+    18746 => array('loja-virtual', 18734),
+    23159 => array('parceiros', 0),
+  );
+  $forms = apply_filters('upsites_forms_middleware_forms', $forms);
+
+  $mapa = array();
+  foreach ($forms as $cf7_id => $form) {
+    $pagina   = $form[1] ? get_post($form[1]) : null;
+    $redirect = ($pagina && $pagina->post_type === 'page' && $pagina->post_status === 'publish') ? get_permalink($pagina) : '';
+    $mapa[(string) $cf7_id] = array(
+      'id'       => $form[0],
+      'redirect' => $redirect ? $redirect : '',
+    );
+  }
+
+  return array(
+    'endpoint' => defined('UPSITES_FORMS_ENDPOINT') ? UPSITES_FORMS_ENDPOINT : 'https://middleware-forms-up-production.up.railway.app',
+    'forms'    => $mapa,
+  );
+}
+
+add_action('wp_enqueue_scripts', function () {
+  if (defined('UPSITES_FORMS_MIDDLEWARE') && !UPSITES_FORMS_MIDDLEWARE) {
+    return;
+  }
+
+  $arquivo = get_template_directory() . '/assets/js/forms-middleware.js';
+
+  // Depende do script do CF7: sem ele na página, o WordPress não imprime este.
+  wp_enqueue_script(
+    'upsites-forms-middleware',
+    get_template_directory_uri() . '/assets/js/forms-middleware.js',
+    array('contact-form-7'),
+    file_exists($arquivo) ? (string) filemtime($arquivo) : null,
+    true
+  );
+  wp_localize_script('upsites-forms-middleware', 'upsitesForms', US_forms_middleware_config());
+}, 1000);
+
 add_action('admin_enqueue_scripts', function () {
   $assets_src = get_template_directory_uri() . '/assets';
   $version = wp_get_theme()->get('Version');
@@ -407,52 +468,60 @@ function searchFilter($query)
 }
 add_filter('pre_get_posts', 'searchFilter');
 
+// Valor de texto do POST já limpo (slug), ou $default se não veio
+function US_post_slug($key, $default = '') {
+  return isset($_POST[$key]) && is_scalar($_POST[$key]) ? sanitize_title(wp_unslash($_POST[$key])) : $default;
+}
+
 function get_load_more() {
   check_ajax_referer('nonce', 'nonce');
 
+  // Só os tipos que o front pede, cada um com a sua taxonomia de categoria
+  // e o template part usado para renderizar
+  $types = array(
+    'portifolios' => array('tax' => 'categories_portifolios', 'part' => 'portifolio'),
+    'templates'   => array('tax' => 'categories_templates', 'part' => 'template'),
+  );
+  $type = US_post_slug('type');
+  if (!isset($types[$type])) {
+    wp_die('', '', array('response' => 400));
+  }
+
   $ajaxpostsArgs = array(
-    'post_type' => $_POST['type'],
+    'post_type' => $type,
     'posts_per_page' => 9,
     'order' => 'DESC',
     'post_status' => 'publish',
-    'paged' => $_POST['page'],
+    'paged' => isset($_POST['page']) ? max(1, intval($_POST['page'])) : 1,
   );
   $ajaxpostsArgs['tax_query'] = array();
-  if ($_POST['cat'] != 'Todos') {
+  // "Todos" e "All" viram "todos"/"all" no sanitize_title
+  $cat = US_post_slug('cat', 'todos');
+  if ($cat !== 'todos') {
       array_push($ajaxpostsArgs['tax_query'], array(
-        'taxonomy' => $_POST['tax'],
+        'taxonomy' => $types[$type]['tax'],
         'field' => 'slug',
-        'terms' => $_POST['cat']
+        'terms' => $cat
       ));
   }
-  if ($_POST['seg'] != 'All') {
+  $seg = US_post_slug('seg', 'all');
+  if ($seg !== 'all') {
     array_push($ajaxpostsArgs['tax_query'], array(
       'taxonomy'  => 'segmentos_portifolios',
       'field'     => 'slug',
-      'terms'     => $_POST['seg']
+      'terms'     => $seg
     ));
   }
 
   $ajaxposts = new WP_Query($ajaxpostsArgs);
-  $response = '';
-  $t = [];
 
   if($ajaxposts->have_posts()) {
     while($ajaxposts->have_posts()) : $ajaxposts->the_post();
-      //echo $t++;
-      if($_POST['type'] == 'portifolios') {
-        $response .= get_template_part('template-parts/posts/content', 'portifolio');
-      }
-      if($_POST['type'] == 'templates') {
-        $response .= get_template_part('template-parts/posts/content', 'template');
-      }
-      
+      get_template_part('template-parts/posts/content', $types[$type]['part']);
     endwhile;
-  } else {
-    $response = '';
+    wp_reset_postdata();
   }
 
-  echo $response;
   exit;
 }
 add_action('wp_ajax_get_load_more', 'get_load_more');
@@ -509,7 +578,7 @@ function get_load_cases() {
 
   $paged = isset($_POST['paged']) ? max(1, intval($_POST['paged'])) : 1;
   $ajaxpostsArgs = array(
-    'post_type' => $_POST['type'],
+    'post_type' => 'cases',
     'order' => 'DESC',
     'posts_per_page' => US_CASES_PER_PAGE,
     'post_status' => 'publish',
@@ -519,20 +588,27 @@ function get_load_cases() {
   if ($search !== '') {
     $ajaxpostsArgs['post__in'] = US_search_cases_ids($search);
   }
-  $arraytax = json_decode(stripslashes($_POST['tax']));
+  $arraytax = isset($_POST['tax']) && is_string($_POST['tax']) ? json_decode(wp_unslash($_POST['tax'])) : array();
+  if (!is_array($arraytax)) {
+    $arraytax = array();
+  }
   $types_cases = [];
   $categories_cases = [];
   $technologies_cases = [];
   $ajaxpostsArgs['tax_query'] = array('relation' => 'OR');
   foreach ($arraytax as $val) {
+    if (!is_object($val) || !isset($val->tax, $val->value) || !is_scalar($val->value)) {
+      continue;
+    }
+    $value = sanitize_title($val->value);
     if($val->tax === 'types_cases') {
-      array_push($types_cases, $val->value);
+      array_push($types_cases, $value);
     }
     if($val->tax === 'categories_cases') {
-      array_push($categories_cases, $val->value);
+      array_push($categories_cases, $value);
     }
     if($val->tax === 'technologies_cases') {
-      array_push($technologies_cases, $val->value);
+      array_push($technologies_cases, $value);
     }
   }
 
@@ -901,39 +977,36 @@ function my_toolbars( $toolbars )
 function get_load_segment() {
   check_ajax_referer('nonce', 'nonce');
 
+  // Só as landings de segmento, filtradas pela categoria delas
   $ajaxpostsArgs = array(
-    'post_type' => $_POST['type'],
+    'post_type' => 'landings',
     'posts_per_page' => -1,
     'order' => 'DESC',
     'post_status' => 'publish',
-    //'paged' => $_POST['page'],
   );
   $ajaxpostsArgs['tax_query'] = array();
-  if ($_POST['cat'] != 'all') {
+  $cat = US_post_slug('cat', 'all');
+  if ($cat !== 'all') {
       array_push($ajaxpostsArgs['tax_query'], array(
-        'taxonomy' => $_POST['tax'],
+        'taxonomy' => 'categories_landings',
         'field' => 'slug',
-        'terms' => $_POST['cat']
+        'terms' => $cat
       ));
   }
 
   $ajaxposts = new WP_Query($ajaxpostsArgs);
   $response = '';
-  $t = [];
 
   if($ajaxposts->have_posts()) {
     while($ajaxposts->have_posts()) : $ajaxposts->the_post();
-      //echo $t++;
-      $response .= '<a href="' . get_the_permalink() . '" class="item">
-                <div class="box-icon" style="background-color: '.  get_field('cor_seglanding') . ';">
+      $response .= '<a href="' . esc_url(get_the_permalink()) . '" class="item">
+                <div class="box-icon" style="background-color: '. esc_attr(get_field('cor_seglanding')) . ';">
                   ' . wp_get_attachment_image(get_field('icone_seglanding'), 'full') . '
                 </div>
-                <h3>Site para ' . get_field('texto_seglanding') . '</h3>
+                <h3>Site para ' . esc_html(get_field('texto_seglanding')) . '</h3>
               </a>';
-      
     endwhile;
-  } else {
-    $response = '';
+    wp_reset_postdata();
   }
 
   echo $response;
