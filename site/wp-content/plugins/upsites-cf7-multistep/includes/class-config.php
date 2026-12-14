@@ -24,6 +24,19 @@ class UpSites_CF7MS_Config {
 	const ENDPOINT_PADRAO = 'https://web-production-9b27d.up.railway.app/webhook/lp-google-ads';
 
 	/**
+	 * Cópia por e-mail para o comercial: middleware de formulários do site
+	 * (repo upProjetos/middleware-forms-UP), formulário "orcamento". Faz o papel
+	 * do e-mail que o CF7 mandava antes do WAF em somente leitura.
+	 */
+	const COPIA_EMAIL_PADRAO = 'https://middleware-forms-up-production.up.railway.app/formularios/orcamento';
+
+	/**
+	 * Chave do site do reCAPTCHA v2 ("Não sou um robô"). Pública. A secreta fica
+	 * só no middleware de formulários (RECAPTCHA_SECRET_KEY no Railway).
+	 */
+	const RECAPTCHA_SITEKEY_PADRAO = '6LfLakcuAAAAAOa3v0DI7xvIvhClcP_WJ-_4YsvU';
+
+	/**
 	 * Texto do aviso de consentimento. Precisa casar com o HTML do formulário —
 	 * é ele que vai para a trilha de auditoria da LGPD.
 	 */
@@ -133,6 +146,50 @@ class UpSites_CF7MS_Config {
 		 * @param array  $config Configuração do formulário.
 		 */
 		return apply_filters( 'upsites_cf7ms_endpoint', $url, $config );
+	}
+
+	/**
+	 * Endpoint da cópia por e-mail do lead.
+	 *
+	 * Constante UPSITES_CF7MS_COPIA_EMAIL_ENDPOINT troca o endereço; definida
+	 * vazia (''), desliga a cópia. O filtro permite sobrepor tudo.
+	 *
+	 * @param array<string,mixed> $config Configuração do formulário.
+	 * @return string
+	 */
+	public static function copia_email_endpoint( array $config ) {
+		$url = defined( 'UPSITES_CF7MS_COPIA_EMAIL_ENDPOINT' )
+			? (string) UPSITES_CF7MS_COPIA_EMAIL_ENDPOINT
+			: self::COPIA_EMAIL_PADRAO;
+
+		/**
+		 * Permite trocar ou desligar ('') a cópia por e-mail.
+		 *
+		 * @param string $url    URL do endpoint.
+		 * @param array  $config Configuração do formulário.
+		 */
+		return apply_filters( 'upsites_cf7ms_copia_email_endpoint', $url, $config );
+	}
+
+	/**
+	 * Chave do site do reCAPTCHA v2.
+	 *
+	 * A constante UPSITES_RECAPTCHA_SITE_KEY é a mesma do tema: troca a chave
+	 * nos dois; definida vazia (''), tira a caixa.
+	 *
+	 * @return string
+	 */
+	public static function recaptcha_sitekey() {
+		$chave = defined( 'UPSITES_RECAPTCHA_SITE_KEY' )
+			? (string) UPSITES_RECAPTCHA_SITE_KEY
+			: self::RECAPTCHA_SITEKEY_PADRAO;
+
+		/**
+		 * Permite trocar ou desligar ('') o reCAPTCHA do wizard.
+		 *
+		 * @param string $chave Chave do site.
+		 */
+		return apply_filters( 'upsites_cf7ms_recaptcha_sitekey', $chave );
 	}
 
 	/**

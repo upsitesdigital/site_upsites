@@ -73,10 +73,21 @@ class UpSites_CF7MS_Assets {
 			self::versao( UPSITES_CF7MS_DIR . 'assets/css/wizard.css' )
 		);
 
+		$deps = array( self::HANDLE_TRACKING );
+
+		if ( UpSites_CF7MS_Config::recaptcha_sitekey() ) {
+			// Mesmo handle e URL do tema (upsites/functions.php): o api.js carrega
+			// uma vez só, seja quem for que registre primeiro.
+			if ( ! wp_script_is( 'upsites-recaptcha', 'registered' ) ) {
+				wp_register_script( 'upsites-recaptcha', 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR', array(), null, true );
+			}
+			$deps[] = 'upsites-recaptcha';
+		}
+
 		wp_enqueue_script(
 			self::HANDLE_WIZARD,
 			UPSITES_CF7MS_URL . 'assets/js/wizard.js',
-			array( self::HANDLE_TRACKING ),
+			$deps,
 			self::versao( UPSITES_CF7MS_DIR . 'assets/js/wizard.js' ),
 			true
 		);
@@ -123,8 +134,12 @@ class UpSites_CF7MS_Assets {
 				'quando' => $config['conversao_quando'],
 				'valor'  => (int) $config['conversao_valor'],
 			),
-			'recaptchaSitekey' => self::sitekey_recaptcha(),
+			'copiaEmailEndpoint' => UpSites_CF7MS_Config::copia_email_endpoint( $config ),
+			'recaptchaSitekey'   => UpSites_CF7MS_Config::recaptcha_sitekey(),
 			'i18n'             => array(
+				'marqueRecaptcha' => __( 'Marque a caixa "Não sou um robô" para enviar.', 'upsites-cf7-multistep' ),
+				'erroEnvio'      => __( 'Não foi possível enviar agora. Tente novamente em instantes ou fale com a gente no WhatsApp.', 'upsites-cf7-multistep' ),
+				'falarWhatsApp'  => __( 'Falar no WhatsApp', 'upsites-cf7-multistep' ),
 				'continuar'      => __( 'Continuar', 'upsites-cf7-multistep' ),
 				'enviar'         => __( 'Enviar pedido', 'upsites-cf7-multistep' ),
 				'enviando'       => __( 'Enviando…', 'upsites-cf7-multistep' ),
@@ -152,30 +167,5 @@ class UpSites_CF7MS_Assets {
 		 * @param array $config Configuração do formulário.
 		 */
 		return apply_filters( 'upsites_cf7ms_dados_js', $dados, $config );
-	}
-
-	/**
-	 * Sitekey do reCAPTCHA v3, quando o módulo do CF7 está ativo.
-	 *
-	 * O token do v3 vale cerca de dois minutos. Num wizard de quatro etapas o
-	 * visitante passa disso com facilidade, e o CF7 rejeitaria o envio como spam.
-	 * O JS usa esta chave para regerar o token a cada avanço de etapa.
-	 *
-	 * @return string
-	 */
-	private static function sitekey_recaptcha() {
-		if ( ! class_exists( 'WPCF7_RECAPTCHA' ) ) {
-			return '';
-		}
-
-		$recaptcha = WPCF7_RECAPTCHA::get_instance();
-
-		if ( ! $recaptcha || ! $recaptcha->is_active() ) {
-			return '';
-		}
-
-		$sitekey = $recaptcha->get_sitekey();
-
-		return is_string( $sitekey ) ? $sitekey : '';
 	}
 }

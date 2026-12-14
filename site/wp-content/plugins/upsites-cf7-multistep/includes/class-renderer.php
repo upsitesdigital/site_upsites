@@ -372,7 +372,7 @@ class UpSites_CF7MS_Renderer {
 	}
 
 	/**
-	 * Esqueleto da tela de sucesso, preenchido pelo JS após o wpcf7mailsent.
+	 * Esqueleto da tela de sucesso, preenchido pelo JS quando o middleware confirma o lead.
 	 *
 	 * Renderizado no servidor para manter o CSS estável e evitar FOUC.
 	 *

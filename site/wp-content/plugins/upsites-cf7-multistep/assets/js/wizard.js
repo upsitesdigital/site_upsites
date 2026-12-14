@@ -5,6 +5,12 @@
  * arquivo cuida só de comportamento: navegação, validação por etapa, máscara de
  * telefone, captura parcial, envio ao middleware e tela de sucesso.
  *
+ * O envio final NÃO passa pelo CF7: o WAF do site fica em modo somente leitura
+ * (só GET/HEAD chegam ao WordPress), então o POST do CF7 seria bloqueado. O
+ * submit do formulário é interceptado aqui e o lead vai direto ao middleware de
+ * leads. O CF7 continua só renderizando o formulário. A cópia por e-mail para o
+ * comercial sai pelo middleware de formulários do site (CFG.copiaEmailEndpoint).
+ *
  * Referência de comportamento: lp_google_ads/index.html, linhas 1922-2380.
  *
  * @package UpSites_CF7MS
@@ -99,8 +105,71 @@
     this.garantirUid();
     this.decorarDDI();
     this.restaurarRascunho();
+    this.montarRecaptcha();
     this.ligarEventos();
     this.render();
+  };
+
+  // ------------------------------------------------- reCAPTCHA v2 (caixa)
+
+  /**
+   * Caixa "Não sou um robô" no fim da última etapa. O widget cria o campo
+   * g-recaptcha-response dentro do form, que vai junto na cópia por e-mail —
+   * é o middleware de formulários que confere o token.
+   */
+  Wizard.prototype.montarRecaptcha = function () {
+    var ultima = this.etapas[this.etapas.length - 1];
+    if (!CFG.recaptchaSitekey || !ultima || ultima.querySelector('[data-upms-recaptcha]')) return;
+
+    var wrap = document.createElement('span');
+    wrap.className = 'wpcf7-form-control-wrap';
+    wrap.setAttribute('data-name', 'recaptcha');
+    wrap.setAttribute('data-upms-recaptcha', '1');
+    wrap.style.display = 'block';
+    wrap.style.margin = '16px 0 0';
+
+    var caixa = document.createElement('div');
+    wrap.appendChild(caixa);
+    ultima.appendChild(wrap);
+    this.caixaRecaptcha = caixa;
+
+    var self = this;
+    var tentativas = 0;
+    (function tentar() {
+      var g = window.grecaptcha;
+      if (g && typeof g.render === 'function') {
+        try {
+          self.recaptchaId = g.render(caixa, {
+            sitekey: CFG.recaptchaSitekey,
+            // A etapa fica escondida até o fim: mede o wizard, que está visível.
+            size: self.wizardEl.clientWidth && self.wizardEl.clientWidth < 320 ? 'compact' : 'normal',
+            callback: function () {
+              self.limparErros(ultima);
+            }
+          });
+        } catch (e) { /* reCAPTCHA indisponível não pode travar o wizard */ }
+        return;
+      }
+      if (++tentativas < 150) window.setTimeout(tentar, 200); // até ~30 s
+    })();
+  };
+
+  /** '' = caixa montada e não marcada; null = caixa não montou (o envio segue). */
+  Wizard.prototype.tokenRecaptcha = function () {
+    if (this.recaptchaId === undefined || !window.grecaptcha) return null;
+    try {
+      return window.grecaptcha.getResponse(this.recaptchaId) || '';
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /** O token só vale um envio. */
+  Wizard.prototype.reiniciarRecaptcha = function () {
+    if (this.recaptchaId === undefined || !window.grecaptcha) return;
+    try {
+      window.grecaptcha.reset(this.recaptchaId);
+    } catch (e) { /* ignora */ }
   };
 
   // ----------------------------------------------------------- lead_uid
@@ -305,7 +374,6 @@
 
     // A etapa validou: persiste o rascunho antes de seguir.
     this.enviarRascunho();
-    this.renovarRecaptcha();
 
     if (this.indice >= this.etapas.length - 1) {
       this.submeter();
@@ -360,8 +428,8 @@
       }
     }
 
-    // Na última etapa o botão nativo do CF7 assume: o submit continua sendo do
-    // CF7, sem evento sintético.
+    // Na última etapa aparece o botão de envio do CF7. O clique nele é
+    // interceptado em ligarEventos(): o envio é do wizard, não do CF7.
     if (this.btnAvancar) {
       this.btnAvancar.toggleAttribute('hidden', ultima);
     }
@@ -519,10 +587,32 @@
 
   // -------------------------------------------------------------- envio
 
+  /**
+   * Envio final. Chamado por avancar() quando a última etapa valida.
+   *
+   * A tela de sucesso só aparece depois que o middleware de leads confirma: sem
+   * o CF7 não há mais e-mail garantido como cópia, então mostrar sucesso antes
+   * da resposta poderia perder o lead sem ninguém saber.
+   */
   Wizard.prototype.submeter = function () {
-    if (this.enviando) return;
+    if (this.enviando || this.concluido) return;
+
+    var self = this;
+    var d = this.dados();
+
+    if (this.tokenRecaptcha() === '') {
+      var ultima = this.etapas[this.etapas.length - 1];
+      this.limparErros(ultima);
+      this.mostrarErro(this.caixaRecaptcha, T.marqueRecaptcha || 'Marque a caixa "Não sou um robô" para enviar.');
+      try {
+        this.caixaRecaptcha.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } catch (e) { /* ignora */ }
+      return;
+    }
 
     this.enviando = true;
+    this.limparFalhaDeEnvio();
+    this.definirEstado('submitting');
 
     if (this.btnEnviar) {
       this.btnEnviar.setAttribute('aria-disabled', 'true');
@@ -533,23 +623,55 @@
       }
     }
 
-    // Espelha o E.164 num campo oculto para o e-mail do CF7 e o Flamingo terem
-    // o telefone canônico, e não só o mascarado.
-    var d = this.dados();
+    // Espelha o E.164 e o tracking nos campos ocultos: a cópia por e-mail lê
+    // o formulário inteiro.
     this.escreverOculto('telefone_e164', e164(d.ddi, d.telefone));
     this.espelharTracking();
 
-    // Submit NATIVO do CF7: ele valida, roda honeypot e reCAPTCHA, e dispara os
-    // eventos wpcf7*. Nada de XHR próprio.
-    if (this.btnEnviar) {
-      this.btnEnviar.disabled = false;
-      this.btnEnviar.click();
-      this.btnEnviar.disabled = true;
-    } else if (typeof this.form.requestSubmit === 'function') {
-      this.form.requestSubmit();
-    } else {
-      this.form.submit();
+    // Honeypot (antes conferido pelo filtro wpcf7_spam, que não roda mais):
+    // robô recebe a tela de sucesso, mas nada é enviado nem convertido.
+    var isca = this.campo('up_website');
+    if (isca && String(isca.value || '').trim()) {
+      this.concluir(d, false);
+      return;
     }
+
+    this.enviarCopiaPorEmail();
+
+    this.enviarAoMiddleware(d).then(function (ok) {
+      if (ok) {
+        self.concluir(d, true);
+      } else {
+        self.falhouEnvio();
+      }
+    });
+  };
+
+  /**
+   * Cópia de segurança por e-mail para o comercial, no lugar do e-mail que o
+   * CF7 mandava. Vai ao middleware de formulários do site, que monta o mesmo
+   * e-mail ("[Orçamento] Novo lead do site — [nome]"). Melhor esforço: não
+   * segura nem decide o envio, que é do middleware de leads.
+   */
+  Wizard.prototype.enviarCopiaPorEmail = function () {
+    if (!CFG.copiaEmailEndpoint || typeof window.FormData !== 'function') return;
+
+    var corpo = {};
+    new window.FormData(this.form).forEach(function (valor, nome) {
+      if (/^_/.test(nome) || typeof valor !== 'string') return; // internos do CF7
+      corpo[nome] = valor;
+    });
+    corpo._url = window.location.href;
+
+    try {
+      window.fetch(CFG.copiaEmailEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(corpo),
+        credentials: 'omit',
+        keepalive: true
+      })['catch'](function () { /* cópia é best-effort */ });
+    } catch (e) { /* ignora */ }
   };
 
   Wizard.prototype.espelharTracking = function () {
@@ -598,35 +720,78 @@
   };
 
   /**
-   * @param {Object} instantaneo Valores lidos de event.detail.inputs.
+   * Lead aceito: tela de sucesso, rascunho apagado e conversões.
+   *
+   * A configuração conversao.quando ('cf7' ou 'middleware') deixou de fazer
+   * diferença: sem o CF7, o único sucesso é a confirmação do middleware.
+   *
+   * @param {Object}  d         Dados do formulário (this.dados()).
+   * @param {boolean} converter Dispara as conversões (falso para o honeypot).
    */
-  Wizard.prototype.aoEnviar = function (instantaneo) {
-    var self = this;
-    var d = instantaneo;
-    var api = window.UpSitesTracking || {};
-
+  Wizard.prototype.concluir = function (d, converter) {
     this.concluido = true;
     this.reabilitarEnvio();
-
-    // A tela de sucesso aparece já: o middleware corre em segundo plano. A LP
-    // esperava o fetch antes de mostrar, e podia deixar o visitante olhando um
-    // spinner enquanto o CRM era chamado.
+    this.reiniciarRecaptcha();
+    this.definirEstado('sent');
     this.mostrarSucesso(d);
     this.limparRascunho();
 
-    var dispararNoCF7 = (CFG.conversao || {}).quando === 'cf7';
-
-    if (dispararNoCF7) {
+    if (converter) {
       this.dispararConversoes(d);
     }
+  };
 
-    this.enviarAoMiddleware(d).then(function (ok) {
-      if (ok) {
-        if (!dispararNoCF7) self.dispararConversoes(d);
-      } else if (api.falhaDeEnvio) {
-        api.falhaDeEnvio(CFG.origem || 'site');
-      }
+  /** O middleware recusou ou não respondeu: o visitante precisa saber. */
+  Wizard.prototype.falhouEnvio = function () {
+    var api = window.UpSitesTracking || {};
+
+    this.reabilitarEnvio();
+    this.reiniciarRecaptcha();
+    this.definirEstado('failed');
+
+    if (api.falhaDeEnvio) {
+      api.falhaDeEnvio(CFG.origem || 'site');
+    }
+
+    var saida = this.form.querySelector('.wpcf7-response-output');
+    if (!saida) return;
+
+    saida.removeAttribute('aria-hidden');
+    saida.setAttribute('role', 'alert');
+    saida.textContent = (T.erroEnvio || 'Não foi possível enviar agora. Tente novamente em instantes.') + ' ';
+
+    if (CFG.whatsappNumero) {
+      var link = document.createElement('a');
+      link.href = 'https://api.whatsapp.com/send/?phone=' + CFG.whatsappNumero;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = T.falarWhatsApp || 'Falar no WhatsApp';
+      saida.appendChild(link);
+    }
+
+    try {
+      saida.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (e) { /* ignora */ }
+  };
+
+  Wizard.prototype.limparFalhaDeEnvio = function () {
+    var saida = this.form.querySelector('.wpcf7-response-output');
+    if (saida) saida.textContent = '';
+    this.definirEstado('init');
+  };
+
+  /**
+   * Classes de estado do CF7 no <form> (init, submitting, sent, failed...). O
+   * CSS do CF7 e o wizard.css escondem ou mostram .wpcf7-response-output por
+   * elas; como o CF7 não envia mais, quem as troca é o wizard.
+   */
+  Wizard.prototype.definirEstado = function (estado) {
+    var form = this.form;
+    ['init', 'validating', 'resetting', 'submitting', 'sent', 'failed', 'invalid', 'spam', 'unaccepted', 'aborted'].forEach(function (c) {
+      form.classList.remove(c);
     });
+    form.classList.add(estado);
+    form.setAttribute('data-status', estado);
   };
 
   Wizard.prototype.dispararConversoes = function (d) {
@@ -742,6 +907,7 @@
 
   Wizard.prototype.reiniciar = function () {
     this.form.reset();
+    this.reiniciarRecaptcha();
     this.limparRascunho();
     this.limparErros();
 
@@ -761,7 +927,7 @@
 
     if (this.sucessoEl) this.sucessoEl.setAttribute('hidden', 'hidden');
     this.wizardEl.removeAttribute('hidden');
-    this.form.classList.remove('sent');
+    this.limparFalhaDeEnvio();
 
     this.render();
   };
@@ -809,26 +975,26 @@
       });
     }
 
-    // O botão de envio é o do CF7. Interceptamos para validar a última etapa
-    // antes de deixar o submit acontecer.
+    // O botão de envio é o do CF7, mas o envio é do wizard: o clique nunca
+    // vira submit. avancar() valida a última etapa e chama submeter().
     if (this.btnEnviar) {
       this.btnEnviar.addEventListener('click', function (ev) {
-        if (self.enviando) return;
-
-        var erros = self.validarEtapa(self.indice);
-        if (erros.length) {
-          ev.preventDefault();
-          self.avancar();
-          return;
-        }
-
-        self.enviarRascunho();
-        var d = self.dados();
-        self.escreverOculto('telefone_e164', e164(d.ddi, d.telefone));
-        self.espelharTracking();
-        self.enviando = true;
+        ev.preventDefault();
+        if (!self.enviando && !self.concluido) self.avancar();
       });
     }
+
+    // Qualquer outro caminho até o submit (Enter, requestSubmit...) também é
+    // barrado. Em window e na fase de captura, para rodar ANTES do listener de
+    // submit que o CF7 põe no próprio form — e impedir que ele rode: o POST
+    // dele ao WordPress é bloqueado pelo WAF.
+    var form = this.form;
+    window.addEventListener('submit', function (ev) {
+      if (ev.target !== form) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (!self.enviando && !self.concluido) self.avancar();
+    }, true);
 
     var reiniciar = this.form.querySelector('[data-upms-reiniciar]');
     if (reiniciar) {
@@ -906,26 +1072,6 @@
         });
       }
     );
-  };
-
-  /**
-   * Regera o token do reCAPTCHA v3.
-   *
-   * O token vale cerca de dois minutos. Num wizard de quatro etapas o visitante
-   * passa disso com facilidade e o CF7 rejeitaria o envio como spam. Regerar a
-   * cada avanço mantém o token com poucos segundos de idade no submit.
-   */
-  Wizard.prototype.renovarRecaptcha = function () {
-    if (!CFG.recaptchaSitekey || !window.grecaptcha || !window.grecaptcha.execute) return;
-
-    var self = this;
-
-    try {
-      window.grecaptcha.execute(CFG.recaptchaSitekey, { action: 'wpcf7' }).then(function (token) {
-        var campo = self.form.querySelector('input[name="_wpcf7_recaptcha_response"]');
-        if (campo) campo.value = token;
-      });
-    } catch (e) { /* reCAPTCHA indisponível não pode travar o wizard */ }
   };
 
   // ---------------------------------------------------------------- modal
@@ -1010,83 +1156,8 @@
       return w;
     });
 
-    function doWizard(ev) {
-      var form = ev.target.querySelector ? ev.target.querySelector('form.upms-form') : null;
-      if (!form && ev.target.classList && ev.target.classList.contains('upms-form')) {
-        form = ev.target;
-      }
-      return form ? form.upsitesWizard : null;
-    }
-
-    document.addEventListener('wpcf7mailsent', function (ev) {
-      var w = doWizard(ev);
-      if (!w) return;
-
-      var snap = {};
-      (ev.detail.inputs || []).forEach(function (i) {
-        snap[i.name] = i.value;
-      });
-
-      // O snapshot vem do evento porque o CF7 dá form.reset() logo depois: ler
-      // o DOM aqui devolveria campos vazios.
-      w.aoEnviar({
-        nome: snap.nome || '',
-        email: snap.email || '',
-        ddi: snap.ddi || '+55',
-        telefone: snap.telefone || '',
-        empresa: snap.empresa || '',
-        site_url: snap.site_url || '',
-        tipo_projeto: snap.tipo_projeto || '',
-        prazo: snap.prazo || ''
-      });
-    });
-
-    // O envio foi válido; só o SMTP falhou. O lead é real — segue para o
-    // middleware e mostra a tela de sucesso.
-    document.addEventListener('wpcf7mailfailed', function (ev) {
-      var w = doWizard(ev);
-      if (!w) return;
-
-      var snap = {};
-      (ev.detail.inputs || []).forEach(function (i) {
-        snap[i.name] = i.value;
-      });
-
-      w.aoEnviar({
-        nome: snap.nome || '',
-        email: snap.email || '',
-        ddi: snap.ddi || '+55',
-        telefone: snap.telefone || '',
-        empresa: snap.empresa || '',
-        site_url: snap.site_url || '',
-        tipo_projeto: snap.tipo_projeto || '',
-        prazo: snap.prazo || ''
-      });
-    });
-
-    document.addEventListener('wpcf7invalid', function (ev) {
-      var w = doWizard(ev);
-      if (!w) return;
-
-      w.reabilitarEnvio();
-
-      // Leva o visitante à etapa do primeiro campo que o servidor recusou.
-      var invalido = w.form.querySelector('.wpcf7-not-valid');
-      if (!invalido) return;
-
-      var etapa = invalido.closest('[data-upms-etapa]');
-      if (etapa) {
-        w.irPara(parseInt(etapa.getAttribute('data-upms-etapa'), 10) || 0);
-      }
-    });
-
-    document.addEventListener('wpcf7spam', function (ev) {
-      var w = doWizard(ev);
-      if (!w) return;
-
-      w.reabilitarEnvio();
-      w.renovarRecaptcha();
-    });
+    // Os eventos wpcf7mailsent/mailfailed/invalid/spam não disparam mais: o
+    // envio não passa pelo CF7 (ver submeter()).
 
     // Abandono. sendBeacon porque o fetch não sobrevive ao unload.
     window.addEventListener('pagehide', function () {
