@@ -260,7 +260,16 @@ add_action('wp_enqueue_scripts', function () {
  *
  * Desligar (volta tudo para o CF7):   define('UPSITES_FORMS_MIDDLEWARE', false);
  * Outro endereço (ex.: teste local): define('UPSITES_FORMS_ENDPOINT', 'http://...');
+ *
+ * reCAPTCHA v2 ("Não sou um robô"): a caixa entra em cada formulário mapeado e
+ * o middleware confere o token (variável RECAPTCHA_SECRET_KEY no Railway).
+ * Trocar a chave do site: define('UPSITES_RECAPTCHA_SITE_KEY', '...');
+ * Tirar a caixa:          define('UPSITES_RECAPTCHA_SITE_KEY', '');
  */
+function US_recaptcha_site_key() {
+  return defined('UPSITES_RECAPTCHA_SITE_KEY') ? (string) UPSITES_RECAPTCHA_SITE_KEY : '6LfLakcuAAAAAOa3v0DI7xvIvhClcP_WJ-_4YsvU';
+}
+
 function US_forms_middleware_config() {
   // ID do formulário no CF7 => [id no middleware, página de "solicitação enviada"].
   // As páginas são as mesmas das ações do plugin wpcf7-redirect (0 = sem redirecionar).
@@ -290,8 +299,9 @@ function US_forms_middleware_config() {
   }
 
   return array(
-    'endpoint' => defined('UPSITES_FORMS_ENDPOINT') ? UPSITES_FORMS_ENDPOINT : 'https://middleware-forms-up-production.up.railway.app',
-    'forms'    => $mapa,
+    'endpoint'         => defined('UPSITES_FORMS_ENDPOINT') ? UPSITES_FORMS_ENDPOINT : 'https://middleware-forms-up-production.up.railway.app',
+    'forms'            => $mapa,
+    'recaptchaSiteKey' => US_recaptcha_site_key(),
   );
 }
 
@@ -301,12 +311,25 @@ add_action('wp_enqueue_scripts', function () {
   }
 
   $arquivo = get_template_directory() . '/assets/js/forms-middleware.js';
+  $deps    = array('contact-form-7');
+
+  if (US_recaptcha_site_key()) {
+    // O reCAPTCHA v3 do CF7 (outra chave) não serve mais: o CF7 não envia nada.
+    // E dois api.js do Google na mesma página brigam pelo window.grecaptcha.
+    wp_dequeue_script('wpcf7-recaptcha');
+    wp_deregister_script('wpcf7-recaptcha');
+    wp_deregister_script('google-recaptcha');
+
+    // Mesmo handle e URL que o plugin upsites-cf7-multistep usa: carrega uma vez.
+    wp_register_script('upsites-recaptcha', 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR', array(), null, true);
+    $deps[] = 'upsites-recaptcha';
+  }
 
   // Depende do script do CF7: sem ele na página, o WordPress não imprime este.
   wp_enqueue_script(
     'upsites-forms-middleware',
     get_template_directory_uri() . '/assets/js/forms-middleware.js',
-    array('contact-form-7'),
+    $deps,
     file_exists($arquivo) ? (string) filemtime($arquivo) : null,
     true
   );

@@ -22,6 +22,92 @@
   if (!cfg || !cfg.endpoint || !cfg.forms) return;
 
   var ERRO_REDE = 'Ocorreu um erro ao tentar enviar sua mensagem. Tente novamente mais tarde.';
+  var ERRO_RECAPTCHA = 'Marque a caixa "Não sou um robô" para enviar.';
+
+  // ------------------------------------------------- reCAPTCHA v2 (caixa)
+
+  /** Espera o api.js do Google (carregado com render=explicit) ficar pronto. */
+  function quandoRecaptcha(cb) {
+    var tentativas = 0;
+    (function tentar() {
+      if (window.grecaptcha && typeof window.grecaptcha.render === 'function') return cb(window.grecaptcha);
+      if (++tentativas < 150) window.setTimeout(tentar, 200); // até ~30 s
+    })();
+  }
+
+  /**
+   * Põe a caixa "Não sou um robô" logo acima do botão de envio. O widget cria
+   * o campo g-recaptcha-response dentro do form, que vai junto no envio.
+   * O wrap com data-name="recaptcha" é onde marcarErro() põe a mensagem.
+   */
+  function montarRecaptcha(form) {
+    if (!cfg.recaptchaSiteKey || form.querySelector('[data-upsites-recaptcha]')) return;
+
+    // <button> sem type também é de envio (alguns formulários do tema usam).
+    var botao = form.querySelector('[type="submit"], button:not([type])');
+    if (!botao || !botao.parentNode) return;
+
+    var wrap = document.createElement('span');
+    wrap.className = 'wpcf7-form-control-wrap';
+    wrap.setAttribute('data-name', 'recaptcha');
+    wrap.setAttribute('data-upsites-recaptcha', '1');
+    wrap.style.display = 'block';
+    wrap.style.margin = '12px 0';
+    // Formulários em grade (ex.: cookies) ou flex: a caixa ocupa a linha
+    // inteira, acima do botão, em vez de cair numa coluna estreita.
+    wrap.style.gridColumn = '1 / -1';
+    wrap.style.flexBasis = '100%';
+
+    var caixa = document.createElement('div');
+    caixa.className = 'wpcf7-form-control';
+    wrap.appendChild(caixa);
+
+    // Botão preso numa área nomeada da grade (grid-template-areas, ex.: o
+    // formulário de cookies): uma linha nova cairia ABAIXO dele. Caixa e botão
+    // vão juntos num bloco que ocupa a área do botão.
+    var pai = botao.parentNode;
+    var csBotao = window.getComputedStyle(botao);
+    var larguraBotao = botao.getBoundingClientRect().width;
+    if (window.getComputedStyle(pai).display.indexOf('grid') !== -1 && csBotao.gridRowStart !== 'auto') {
+      var grupo = document.createElement('div');
+      grupo.style.gridArea = csBotao.gridArea;
+      pai.insertBefore(grupo, botao);
+      grupo.appendChild(wrap);
+      grupo.appendChild(botao);
+      wrap.style.gridColumn = '';
+      // Fora da grade o botão perde o esticamento: mantém a largura de antes.
+      if (larguraBotao && botao.getBoundingClientRect().width < larguraBotao - 1) botao.style.width = '100%';
+    } else {
+      pai.insertBefore(wrap, botao);
+    }
+
+    quandoRecaptcha(function (g) {
+      try {
+        form.upsitesRecaptcha = g.render(caixa, {
+          sitekey: cfg.recaptchaSiteKey,
+          // A caixa normal tem 304 px; em coluna estreita usa a compacta.
+          size: wrap.clientWidth && wrap.clientWidth < 304 ? 'compact' : 'normal',
+        });
+      } catch (e) { /* reCAPTCHA indisponível: o middleware decide */ }
+    });
+  }
+
+  function tokenRecaptcha(form) {
+    if (form.upsitesRecaptcha === undefined || !window.grecaptcha) return null; // caixa não montou
+    try {
+      return window.grecaptcha.getResponse(form.upsitesRecaptcha) || '';
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** O token só vale um envio: depois de qualquer resposta, a caixa volta a zero. */
+  function reiniciarRecaptcha(form) {
+    if (form.upsitesRecaptcha === undefined || !window.grecaptcha) return;
+    try {
+      window.grecaptcha.reset(form.upsitesRecaptcha);
+    } catch (e) { /* ignora */ }
+  }
 
   // Mesma tradução de status → classe do CF7 (includes/js/index.js).
   var CLASSES = {
@@ -175,10 +261,25 @@
     };
 
     limparErros(form);
-    disparar(form, 'beforesubmit', detalhe);
-    definirStatus(form, 'submitting');
 
-    return enviarAoMiddleware(mapa.id, lidos.corpo).then(function (resposta) {
+    // Caixa montada e não marcada: nem envia. (Se ela não montou, por exemplo
+    // com o Google bloqueado, o envio segue e o middleware decide.)
+    var envio;
+    if (tokenRecaptcha(form) === '') {
+      envio = Promise.resolve({
+        status: 'validation_failed',
+        message: ERRO_RECAPTCHA,
+        invalid_fields: [{ field: 'recaptcha', message: ERRO_RECAPTCHA }],
+      });
+    } else {
+      disparar(form, 'beforesubmit', detalhe);
+      definirStatus(form, 'submitting');
+      envio = enviarAoMiddleware(mapa.id, lidos.corpo);
+    }
+
+    return envio.then(function (resposta) {
+      reiniciarRecaptcha(form);
+
       var classe = definirStatus(form, resposta.status);
       detalhe.status = resposta.status;
       detalhe.apiResponse = resposta;
@@ -231,6 +332,10 @@
       return enviar(form, opcoes || {}, mapa);
     };
     window.wpcf7.submit.upsitesMiddleware = true;
+
+    document.querySelectorAll('form.wpcf7-form').forEach(function (form) {
+      if (form.wpcf7 && cfg.forms[String(form.wpcf7.id)]) montarRecaptcha(form);
+    });
   }
 
   // O CF7 monta window.wpcf7.submit num listener de DOMContentLoaded. Este
