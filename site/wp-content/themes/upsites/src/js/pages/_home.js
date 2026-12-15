@@ -139,7 +139,7 @@ export default function () {
     // console.log(currentPage);
     $.ajax({
       url: usAjax.ajaxurl,
-      type: "POST",
+      type: "GET",
       data: {
         action: "get_load_more",
         nonce: usAjax.nonce,
@@ -174,7 +174,7 @@ export default function () {
     console.log(currentPage);
     $.ajax({
       url: usAjax.ajaxurl,
-      type: "POST",
+      type: "GET",
       data: {
         action: "get_load_more",
         nonce: usAjax.nonce,
@@ -225,7 +225,7 @@ export default function () {
     }
     $.ajax({
       url: usAjax.ajaxurl,
-      type: "POST",
+      type: "GET",
       data: {
         action: "get_load_more",
         nonce: usAjax.nonce,
@@ -652,7 +652,7 @@ export default function () {
     $(".loader").fadeIn();
     $.ajax({
       url: usAjax.ajaxurl,
-      type: "POST",
+      type: "GET",
       data: {
         action: "get_load_segment",
         nonce: usAjax.nonce,
@@ -728,7 +728,7 @@ export default function () {
     $(".loader").fadeIn();
     casesRequest = $.ajax({
       url: usAjax.ajaxurl,
-      type: "POST",
+      type: "GET",
       dataType: 'json',
       data: {
         action: "get_load_cases",

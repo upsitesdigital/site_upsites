@@ -73,16 +73,9 @@ class UpSites_CF7MS_Assets {
 			self::versao( UPSITES_CF7MS_DIR . 'assets/css/wizard.css' )
 		);
 
+		// O api.js do reCAPTCHA não entra aqui: wizard.js o carrega quando a
+		// pessoa começa a preencher (desempenho no carregamento da página).
 		$deps = array( self::HANDLE_TRACKING );
-
-		if ( UpSites_CF7MS_Config::recaptcha_sitekey() ) {
-			// Mesmo handle e URL do tema (upsites/functions.php): o api.js carrega
-			// uma vez só, seja quem for que registre primeiro.
-			if ( ! wp_script_is( 'upsites-recaptcha', 'registered' ) ) {
-				wp_register_script( 'upsites-recaptcha', 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR', array(), null, true );
-			}
-			$deps[] = 'upsites-recaptcha';
-		}
 
 		wp_enqueue_script(
 			self::HANDLE_WIZARD,

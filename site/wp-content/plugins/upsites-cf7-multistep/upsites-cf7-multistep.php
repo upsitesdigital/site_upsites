@@ -3,7 +3,7 @@
  * Plugin Name:       UpSites — Formulário multistep para Contact Form 7
  * Plugin URI:        https://github.com/joaovicentefs/form-site-principal-upsites
  * Description:       Transforma um formulário do Contact Form 7 num wizard multi-step com a identidade visual do site principal, captura parcial de leads, consentimento LGPD e integração com o middleware de leads da UpSites.
- * Version:           0.1.6
+ * Version:           0.1.7
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            UpSites Digital
@@ -46,7 +46,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
 	return;
 }
 
-define( 'UPSITES_CF7MS_VERSION', '0.1.6' );
+define( 'UPSITES_CF7MS_VERSION', '0.1.7' );
 define( 'UPSITES_CF7MS_FILE', __FILE__ );
 define( 'UPSITES_CF7MS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'UPSITES_CF7MS_URL', plugin_dir_url( __FILE__ ) );

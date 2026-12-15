@@ -26,6 +26,32 @@
 
   // ------------------------------------------------- reCAPTCHA v2 (caixa)
 
+  var API_RECAPTCHA = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR';
+  var GATILHOS = ['focusin', 'pointerdown', 'touchstart', 'keydown'];
+
+  /**
+   * O api.js do Google só entra quando alguém mexe num formulário: no
+   * carregamento da página ele custava ~1 MB e segundos no GTmetrix/PageSpeed.
+   * Uma vez por página; o plugin upsites-cf7-multistep faz o mesmo e cada um
+   * confere se o outro já pôs o script.
+   */
+  function carregarRecaptcha() {
+    if (window.grecaptcha || document.querySelector('script[src*="recaptcha/api.js"]')) return;
+    var s = document.createElement('script');
+    s.src = API_RECAPTCHA;
+    s.async = true;
+    document.head.appendChild(s);
+  }
+
+  /** Chama acao() na primeira interação com o elemento. */
+  function naPrimeiraInteracao(el, acao) {
+    function disparar() {
+      GATILHOS.forEach(function (t) { el.removeEventListener(t, disparar, true); });
+      acao();
+    }
+    GATILHOS.forEach(function (t) { el.addEventListener(t, disparar, { capture: true, passive: true }); });
+  }
+
   /** Espera o api.js do Google (carregado com render=explicit) ficar pronto. */
   function quandoRecaptcha(cb) {
     var tentativas = 0;
@@ -81,14 +107,22 @@
       pai.insertBefore(wrap, botao);
     }
 
-    quandoRecaptcha(function (g) {
-      try {
-        form.upsitesRecaptcha = g.render(caixa, {
-          sitekey: cfg.recaptchaSiteKey,
-          // A caixa normal tem 304 px; em coluna estreita usa a compacta.
-          size: wrap.clientWidth && wrap.clientWidth < 304 ? 'compact' : 'normal',
-        });
-      } catch (e) { /* reCAPTCHA indisponível: o middleware decide */ }
+    // A caixa só aparece depois da primeira interação: o espaço dela fica
+    // reservado para a página não pular quando ela chegar.
+    var compacta = wrap.clientWidth && wrap.clientWidth < 304;
+    caixa.style.minHeight = compacta ? '144px' : '78px';
+
+    naPrimeiraInteracao(form, function () {
+      carregarRecaptcha();
+      quandoRecaptcha(function (g) {
+        try {
+          form.upsitesRecaptcha = g.render(caixa, {
+            sitekey: cfg.recaptchaSiteKey,
+            // A caixa normal tem 304 px; em coluna estreita usa a compacta.
+            size: compacta ? 'compact' : 'normal',
+          });
+        } catch (e) { /* reCAPTCHA indisponível: o middleware decide */ }
+      });
     });
   }
 

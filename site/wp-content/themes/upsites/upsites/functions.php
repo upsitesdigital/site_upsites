@@ -319,10 +319,8 @@ add_action('wp_enqueue_scripts', function () {
     wp_dequeue_script('wpcf7-recaptcha');
     wp_deregister_script('wpcf7-recaptcha');
     wp_deregister_script('google-recaptcha');
-
-    // Mesmo handle e URL que o plugin upsites-cf7-multistep usa: carrega uma vez.
-    wp_register_script('upsites-recaptcha', 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR', array(), null, true);
-    $deps[] = 'upsites-recaptcha';
+    // O api.js do Google não entra mais aqui: forms-middleware.js o carrega na
+    // primeira interação com um formulário (desempenho no carregamento).
   }
 
   // Depende do script do CF7: sem ele na página, o WordPress não imprime este.
@@ -491,9 +489,22 @@ function searchFilter($query)
 }
 add_filter('pre_get_posts', 'searchFilter');
 
-// Valor de texto do POST já limpo (slug), ou $default se não veio
+/**
+ * Parâmetro das buscas AJAX do tema (get_load_more, get_load_cases,
+ * get_load_segment), ou null se não veio. O front pede por GET: com o WAF em
+ * modo somente leitura, POST não chega ao WordPress. O POST fica aceito para
+ * páginas ainda em cache com o JS antigo.
+ */
+function US_ajax_param($key) {
+  if (isset($_GET[$key]) && is_scalar($_GET[$key])) return wp_unslash($_GET[$key]);
+  if (isset($_POST[$key]) && is_scalar($_POST[$key])) return wp_unslash($_POST[$key]);
+  return null;
+}
+
+// Parâmetro das buscas AJAX já limpo (slug), ou $default se não veio
 function US_post_slug($key, $default = '') {
-  return isset($_POST[$key]) && is_scalar($_POST[$key]) ? sanitize_title(wp_unslash($_POST[$key])) : $default;
+  $valor = US_ajax_param($key);
+  return $valor !== null ? sanitize_title($valor) : $default;
 }
 
 function get_load_more() {
@@ -515,7 +526,7 @@ function get_load_more() {
     'posts_per_page' => 9,
     'order' => 'DESC',
     'post_status' => 'publish',
-    'paged' => isset($_POST['page']) ? max(1, intval($_POST['page'])) : 1,
+    'paged' => max(1, intval(US_ajax_param('page'))),
   );
   $ajaxpostsArgs['tax_query'] = array();
   // "Todos" e "All" viram "todos"/"all" no sanitize_title
@@ -599,7 +610,7 @@ function US_search_cases_ids($search)
 function get_load_cases() {
   check_ajax_referer('nonce', 'nonce');
 
-  $paged = isset($_POST['paged']) ? max(1, intval($_POST['paged'])) : 1;
+  $paged = max(1, intval(US_ajax_param('paged')));
   $ajaxpostsArgs = array(
     'post_type' => 'cases',
     'order' => 'DESC',
@@ -607,11 +618,11 @@ function get_load_cases() {
     'post_status' => 'publish',
     'paged' => $paged,
   );
-  $search = isset($_POST['search']) ? sanitize_text_field(wp_unslash($_POST['search'])) : '';
+  $search = sanitize_text_field((string) US_ajax_param('search'));
   if ($search !== '') {
     $ajaxpostsArgs['post__in'] = US_search_cases_ids($search);
   }
-  $arraytax = isset($_POST['tax']) && is_string($_POST['tax']) ? json_decode(wp_unslash($_POST['tax'])) : array();
+  $arraytax = is_string(US_ajax_param('tax')) ? json_decode(US_ajax_param('tax')) : array();
   if (!is_array($arraytax)) {
     $arraytax = array();
   }

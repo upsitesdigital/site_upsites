@@ -134,25 +134,49 @@
     this.caixaRecaptcha = caixa;
 
     var self = this;
-    var tentativas = 0;
-    (function tentar() {
-      var g = window.grecaptcha;
-      if (g && typeof g.render === 'function') {
-        try {
-          self.recaptchaId = g.render(caixa, {
-            sitekey: CFG.recaptchaSitekey,
-            // A etapa fica escondida até o fim: mede o wizard, que está visível.
-            size: self.wizardEl.clientWidth && self.wizardEl.clientWidth < 320 ? 'compact' : 'normal',
-            callback: function () {
-              self.limparErros(ultima);
-            }
-          });
-        } catch (e) { /* reCAPTCHA indisponível não pode travar o wizard */ }
-        return;
-      }
-      if (++tentativas < 150) window.setTimeout(tentar, 200); // até ~30 s
-    })();
+    var form = this.form;
+    var gatilhos = ['focusin', 'pointerdown', 'touchstart', 'keydown'];
+
+    function montar() {
+      gatilhos.forEach(function (t) { form.removeEventListener(t, montar, true); });
+      carregarRecaptcha();
+
+      var tentativas = 0;
+      (function tentar() {
+        var g = window.grecaptcha;
+        if (g && typeof g.render === 'function') {
+          try {
+            self.recaptchaId = g.render(caixa, {
+              sitekey: CFG.recaptchaSitekey,
+              // A etapa fica escondida até o fim: mede o wizard, que está visível.
+              size: self.wizardEl.clientWidth && self.wizardEl.clientWidth < 320 ? 'compact' : 'normal',
+              callback: function () {
+                self.limparErros(ultima);
+              }
+            });
+          } catch (e) { /* reCAPTCHA indisponível não pode travar o wizard */ }
+          return;
+        }
+        if (++tentativas < 150) window.setTimeout(tentar, 200); // até ~30 s
+      })();
+    }
+
+    // A caixa fica na última etapa: o api.js do Google só entra quando a pessoa
+    // começa a preencher, não no carregamento da página (desempenho).
+    gatilhos.forEach(function (t) { form.addEventListener(t, montar, { capture: true, passive: true }); });
   };
+
+  /**
+   * Põe o api.js do Google na página, uma vez. O tema (forms-middleware.js)
+   * faz o mesmo para os outros formulários: quem chegar primeiro carrega.
+   */
+  function carregarRecaptcha() {
+    if (window.grecaptcha || document.querySelector('script[src*="recaptcha/api.js"]')) return;
+    var s = document.createElement('script');
+    s.src = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR';
+    s.async = true;
+    document.head.appendChild(s);
+  }
 
   /** '' = caixa montada e não marcada; null = caixa não montou (o envio segue). */
   Wizard.prototype.tokenRecaptcha = function () {
